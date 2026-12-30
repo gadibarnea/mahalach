@@ -1,0 +1,15 @@
+{
+  "name": "mahalach",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Visual chess game analysis, running locally",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "chess.js": "^1.4.0",
+    "stockfish": "^19.0.2"
+  }
+}
