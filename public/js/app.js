@@ -69,13 +69,23 @@ const jobText = () => `${S.job.n > 1 ? `משחק ${S.job.i} מתוך ${S.job.n},
 const jobCard = () => `<section class="job"><b>Stockfish מנתח</b><span id="progt">${jobText()}</span><progress id="prog" max="1" value="${S.job.done / S.job.total}"></progress><button id="stop" data-do="stop">עצירה</button></section>`;
 
 /* ---------- Views ---------- */
+// iPhone web apps cannot join the share sheet, so a Shortcut opens this address with the game in it.
+const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const shareBase = () => location.origin + location.pathname + '#pgn=';
+const iosHelp = () => `<details class="ios" ${S.games.length ? '' : 'open'}><summary>שיתוף מ־chess.com באייפון</summary><p>הגדרה חד־פעמית באפליקציית ״קיצורי דרך״ (Shortcuts):</p><ol>
+  <li>צור קיצור דרך חדש בשם ״מהלך״. בפרטים שלו (ⓘ) הפעל ״הצג בגיליון השיתוף״ (Show in Share Sheet).</li>
+  <li>הוסף ״קבל טקסט מקלט״ (Get Text from Input), עם קלט קיצור הדרך.</li>
+  <li>הוסף ״קידוד URL״ (URL Encode).</li>
+  <li>הוסף ״טקסט״ (Text), הדבק בו את הכתובת, ומיד אחריה הכנס את המשתנה של הטקסט המקודד.<input id="base" dir="ltr" readonly aria-label="הכתובת לקיצור הדרך" value="${esc(shareBase())}"><button id="copybase" data-do="copybase">העתקת הכתובת</button></li>
+  <li>הוסף ״פתח כתובות URL״ (Open URLs).</li></ol>
+  <p>המשך להשתמש ב״מהלך״ בתוך Safari. סמל במסך הבית שומר משחקים בנפרד, ומה שתשתף לא יופיע בו.</p></details>`;
 const played = (g) => ({ win: 'ניצחון', loss: 'הפסד', draw: 'תיקו' }[C.outcome(g, g.side)] || 'ללא תוצאה');
 function home() {
   const open = S.games.filter((g) => !g.evals).length;
   return `<h1>המשחקים שלי</h1>
-  <section class="import"><div><h2>הוספת משחק</h2><p>שתף משחק ישירות לאפליקציה המותקנת, הדבק PGN או קישור, או בחר קובץ.</p>
+  <section class="import"><div><h2>הוספת משחק</h2><p>${ios ? 'שתף משחק דרך קיצור הדרך' : 'שתף משחק ישירות לאפליקציה המותקנת'}, הדבק PGN או קישור, או בחר קובץ.</p>
     <textarea id="pgn" dir="ltr" rows="4" aria-label="PGN או קישור" placeholder="PGN / https://www.chess.com/game/…"></textarea>
-    <div class="btns"><button id="add" class="pri" data-do="add">הוספה</button><label class="btn">בחירת קובץ<input id="file" type="file" accept=".pgn,.txt,text/plain" multiple></label><button id="sample" data-do="sample">משחק לדוגמה</button></div></div>
+    <div class="btns"><button id="add" class="pri" data-do="add">הוספה</button><label class="btn">בחירת קובץ<input id="file" type="file" accept=".pgn,.txt,text/plain" multiple></label><button id="sample" data-do="sample">משחק לדוגמה</button></div>${ios ? iosHelp() : ''}</div>
     <div><h2>החשבון שלי</h2><p>שם המשתמש ב־chess.com קובע באיזה צד שיחקת. הוא נשמר רק במכשיר, ונשלח ל־chess.com כשמביאים משחקים.</p>
     <input id="user" dir="ltr" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="שם משתמש ב־chess.com" placeholder="username" value="${esc(user())}">
     <div class="btns"><button id="saveuser" data-do="saveuser">שמירה</button><button id="recent" data-do="recent">הבאת 10 אחרונים</button></div>
@@ -228,6 +238,7 @@ const actions = {
     pref('user', $('#user').value.trim()); if (!user()) return note('הזן קודם את שם המשתמש.');
     note('מביא משחקים מ־chess.com…'); try { await importText(await recentGames(user())); } catch (e) { note('לא הצלחתי להביא משחקים: ' + e.message); }
   },
+  copybase: () => navigator.clipboard.writeText(shareBase()).then(() => { $('#copybase').textContent = 'הועתק'; }, () => $('#base').select()),
   stop: () => S.job?.ctl.abort(), run: () => analyse([game()]), all: () => analyse(S.games.filter((g) => !g.evals)),
   back: () => { S.branch = null; draw(); }, first: () => step(-1), prev: () => (S.branch ? actions.back() : step(S.ply - 1)), next: () => step(S.ply + 1), last: () => step(Infinity),
   flip: () => { const g = game(); g.side = foe(g.side); saveGame(g).catch(() => {}); draw(); }, perr: () => jumpError(-1), nerr: () => jumpError(1),
