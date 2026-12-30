@@ -43,6 +43,7 @@ async function importText(text) {
   }
   S.note = errors.length ? `${errors.length} משחקים לא נקראו: ${errors[0].message}` : '';
   if (games.length === 1) { openGame(games[0].id); if (!game().evals) analyse([game()]); } else { S.view = 'home'; S.note ||= `נטענו ${games.length} משחקים.`; draw(); }
+  return true;
 }
 function openGame(id, ply = -1) { Object.assign(S, { id, ply, view: 'game', branch: null, sel: null }); draw(); scrollTo(0, 0); }
 
@@ -226,16 +227,24 @@ function draw(moved) {
     $(`#board [data-p="${moved.to}"] use`)?.animate([{ transform: `translate(${(a - c) * 100}px,${(b - d) * 100}px)` }, { transform: 'none' }], { duration: 170, easing: 'ease-out' });
   }
 }
+// Whatever is typed in the name field counts, even without pressing save.
+function keepUser() {
+  const name = $('#user')?.value.trim();
+  if (name !== undefined && name !== user()) {
+    pref('user', name);
+    for (const g of S.games) { const u = name.toLowerCase(), side = g.black.toLowerCase() === u ? 'b' : g.white.toLowerCase() === u ? 'w' : g.side; if (side !== g.side) { g.side = side; saveGame(g).catch(() => {}); } }
+  }
+  return true;
+}
 const actions = {
-  add: () => importText($('#pgn').value).then(() => { if (S.view === 'home' && !S.pending && $('#pgn')) $('#pgn').value = ''; }),
+  add: () => keepUser() && importText($('#pgn').value).then((ok) => { if (ok && $('#pgn')) $('#pgn').value = ''; }),
   sample: async () => importText(await (await fetch('sample.pgn')).text()),
   saveuser: () => {
-    pref('user', $('#user').value.trim());
-    for (const g of S.games) { const u = user().toLowerCase(), side = g.black.toLowerCase() === u ? 'b' : g.white.toLowerCase() === u ? 'w' : g.side; if (side !== g.side) { g.side = side; saveGame(g).catch(() => {}); } }
+    keepUser();
     const p = S.pending; S.pending = null; if (p && user()) importText(p); else note(user() ? 'נשמר.' : 'שם המשתמש נמחק.');
   },
   recent: async () => {
-    pref('user', $('#user').value.trim()); if (!user()) return note('הזן קודם את שם המשתמש.');
+    keepUser(); if (!user()) return note('הזן קודם את שם המשתמש.');
     note('מביא משחקים מ־chess.com…'); try { await importText(await recentGames(user())); } catch (e) { note('לא הצלחתי להביא משחקים: ' + e.message); }
   },
   copybase: () => navigator.clipboard.writeText(shareBase()).then(() => { $('#copybase').textContent = 'הועתק'; }, () => $('#base').select()),
